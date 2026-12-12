@@ -1,40 +1,30 @@
-name: OTC 8-Indicator Analyzer
+name: OTC Telegram Analyzer
 
 on:
   workflow_dispatch:
     inputs:
-      pairs:
-        description: "5 OTC cütlüyü (vergüllə ayır)"
-        required: true
-        default: "EUR/USD OTC, GBP/USD OTC, USD/JPY OTC, AUD/USD OTC, USD/CAD OTC"
       timeframe:
-        description: "Analiz vaxt aralığı"
-        required: true
-        type: choice
+        description: "Vaxt aralığı (5s, 30s, 1m, 10m)"
+        required: false
         default: "1m"
-        options:
-          - "10s"
-          - "30s"
-          - "1m"
-          - "10m"
+  schedule:
+    - cron: "*/15 * * * *"
 
 jobs:
-  analyze:
+  run-analysis:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
-        run: pip install requests
-
-      - name: Run 8-indicator OTC analysis
+      - name: Run OTC Analyzer
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python analyze_otc.py "${{ inputs.pairs }}" "${{ inputs.timeframe }}"
+          TIMEFRAME: ${{ github.event.inputs.timeframe || '1m' }}
+        run: python telegram.py
