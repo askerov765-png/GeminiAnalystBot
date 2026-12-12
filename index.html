@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MIKI OTC ANALYST — 8 İndikator</title>
+  <title>MIKI OTC ANALYST — 8 İndikator (OTCharts)</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -80,6 +80,7 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .btn-main:disabled { opacity: 0.65; cursor: not-allowed; }
     .signal-box {
       display: flex;
       justify-content: space-between;
@@ -119,7 +120,7 @@
   <div class="wrap">
     <div class="card">
       <h1>MIKI OTC ANALYST</h1>
-      <p class="sub">5 OTC cütlük • 4 vaxt aralığı • 8 texniki indikator • Pocket Option kalibrasiya</p>
+      <p class="sub">OTCharts Canlı OTC Şamları • 8 Texniki İndikator • Kalibrasiya Ehtiyatı</p>
     </div>
 
     <div class="card">
@@ -137,9 +138,9 @@
         <div>
           <label for="tfGroup">Vaxt Aralığı</label>
           <div class="tf-row" id="tfGroup" style="margin-bottom:0;">
-            <button type="button" class="tf-btn active" data-tf="5s">5s</button>
+            <button type="button" class="tf-btn" data-tf="5s">5s</button>
             <button type="button" class="tf-btn" data-tf="30s">30s</button>
-            <button type="button" class="tf-btn" data-tf="1m">1m</button>
+            <button type="button" class="tf-btn active" data-tf="1m">1m</button>
             <button type="button" class="tf-btn" data-tf="10m">10m</button>
           </div>
         </div>
@@ -147,7 +148,7 @@
 
       <div class="cal-row">
         <div>
-          <label for="poPrice">Pocket Option Cari Qiymət (sinxronlaşdırma)</label>
+          <label for="poPrice">Pocket Option Qiyməti (əlavə offset / ehtiyat)</label>
           <input id="poPrice" type="number" step="any" placeholder="Məs: 1.09425 və ya 156.420" />
         </div>
         <button type="button" class="btn-ghost" id="resetCal">Sıfırla</button>
@@ -159,8 +160,8 @@
     <div class="card" id="resultCard">
       <div class="signal-box">
         <div>
-          <div id="resTitle" style="font-weight:700;font-size:15px;">EUR/USD OTC (5s)</div>
-          <div id="resScore" style="font-size:12px;color:var(--muted);">8 indikatordan hesablanır</div>
+          <div id="resTitle" style="font-weight:700;font-size:15px;">EUR/USD OTC (1m)</div>
+          <div id="resScore" style="font-size:12px;color:var(--muted);">Yüklənir...</div>
         </div>
         <span id="resBadge" class="badge NEUTRAL">NEUTRAL</span>
       </div>
@@ -176,16 +177,19 @@
       tg.expand();
     }
 
-    const BASE_PRICES = {
-      "EUR/USD OTC": { price: 1.08500, step: 0.00018, dec: 5 },
-      "GBP/USD OTC": { price: 1.27200, step: 0.00022, dec: 5 },
-      "USD/JPY OTC": { price: 154.500, step: 0.045,   dec: 3 },
-      "AUD/USD OTC": { price: 0.65800, step: 0.00015, dec: 5 },
-      "USD/CAD OTC": { price: 1.36400, step: 0.00018, dec: 5 }
+    const OTC_API_URL = "https://otcharts.com/v1/candles";
+    const OTC_API_KEY = "otc_live_89e6fa273ef1b3ef9b204a7890d5342cb655c8a286f062538fc2fbf620698ea9";
+
+    const PAIR_MAP = {
+      "EUR/USD OTC": { symbol: "EURUSD_otc", base: 1.08500, step: 0.00018, dec: 5 },
+      "GBP/USD OTC": { symbol: "GBPUSD_otc", base: 1.27200, step: 0.00022, dec: 5 },
+      "USD/JPY OTC": { symbol: "USDJPY_otc", base: 154.500, step: 0.045,   dec: 3 },
+      "AUD/USD OTC": { symbol: "AUDUSD_otc", base: 0.65800, step: 0.00015, dec: 5 },
+      "USD/CAD OTC": { symbol: "USDCAD_otc", base: 1.36400, step: 0.00018, dec: 5 }
     };
 
     const TF_MULT = { "5s": 0.6, "30s": 1.0, "1m": 1.4, "10m": 2.4 };
-    let currentTF = "5s";
+    let currentTF = "1m";
 
     const pairSelect = document.getElementById("pairSelect");
     const poPriceInput = document.getElementById("poPrice");
@@ -206,12 +210,13 @@
       return x - Math.floor(x);
     }
 
-    function buildSeries(pair, tf, customPrice) {
-      const cfg = BASE_PRICES[pair];
+    function buildFallbackSeries(pair, tf, customPrice) {
+      const cfg = PAIR_MAP[pair];
       const mult = TF_MULT[tf] || 1;
-      const bucket = Math.floor(Date.now() / (tf === "5s" ? 5000 : tf === "30s" ? 30000 : tf === "1m" ? 60000 : 600000));
+      const secMap = { "5s": 5, "30s": 30, "1m": 60, "10m": 600 };
+      const bucket = Math.floor(Date.now() / ((secMap[tf] || 60) * 1000));
       const closes = [];
-      let cur = cfg.price;
+      let cur = cfg.base;
 
       for (let i = 0; i < 80; i++) {
         const s = bucket - (80 - i) + pair.length * 17;
@@ -226,6 +231,51 @@
         for (let i = 0; i < closes.length; i++) {
           closes[i] = Math.max(0.00001, closes[i] + offset);
         }
+      }
+      return closes;
+    }
+
+    function extractCloses(payload) {
+      const rawList = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.candles)
+        ? payload.candles
+        : [];
+
+      const closes = rawList
+        .map(item => {
+          if (typeof item === "number") return item;
+          if (item && typeof item === "object") {
+            const val = item.close ?? item.c ?? item.price ?? item.value;
+            return typeof val === "number" ? val : parseFloat(val);
+          }
+          return NaN;
+        })
+        .filter(n => !isNaN(n) && n > 0);
+
+      return closes;
+    }
+
+    async function fetchOTChartsCloses(pair, tf) {
+      const symbol = PAIR_MAP[pair].symbol;
+      const url = `${OTC_API_URL}?venue=otc&symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(tf)}&limit=80`;
+      const res = await fetch(url, {
+        headers: {
+          "Authorization": `Bearer ${OTC_API_KEY}`,
+          "Accept": "application/json"
+        }
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const json = await res.json();
+      const closes = extractCloses(json);
+      if (closes.length < 20) {
+        throw new Error("Kifayət qədər şam gəlmədi");
       }
       return closes;
     }
@@ -246,19 +296,22 @@
 
     function rsi(arr, period = 14) {
       let gains = 0, losses = 0;
-      for (let i = arr.length - period; i < arr.length; i++) {
+      const start = Math.max(1, arr.length - period);
+      for (let i = start; i < arr.length; i++) {
         const diff = arr[i] - arr[i - 1];
         if (diff >= 0) gains += diff; else losses += Math.abs(diff);
       }
       if (losses === 0) return 70;
-      const rs = (gains / period) / (losses / period);
+      const count = arr.length - start;
+      const rs = (gains / count) / (losses / count);
       return 100 - (100 / (1 + rs));
     }
 
-    function runAnalysis() {
+    async function runAnalysis() {
+      analyzeBtn.disabled = true;
       const pair = pairSelect.value;
       const tf = currentTF;
-      const dec = BASE_PRICES[pair].dec;
+      const dec = PAIR_MAP[pair].dec;
       const rawInput = parseFloat(poPriceInput.value);
       const hasCal = !isNaN(rawInput) && rawInput > 0;
 
@@ -266,7 +319,23 @@
         localStorage.setItem(calKey(pair), String(rawInput));
       }
 
-      const closes = buildSeries(pair, tf, hasCal ? rawInput : null);
+      let closes = [];
+      let sourceLabel = "OTCharts Canlı API";
+
+      try {
+        closes = await fetchOTChartsCloses(pair, tf);
+        if (hasCal) {
+          const offset = rawInput - closes[closes.length - 1];
+          closes = closes.map(v => Math.max(0.00001, v + offset));
+          sourceLabel = "OTCharts Canlı API + Kalibrasiya";
+        }
+      } catch (err) {
+        closes = buildFallbackSeries(pair, tf, hasCal ? rawInput : null);
+        sourceLabel = hasCal
+          ? `Ehtiyat + Kalibrasiya (${err.message})`
+          : `Ehtiyat Seriya (${err.message})`;
+      }
+
       const last = closes[closes.length - 1];
       const prev = closes[closes.length - 2];
 
@@ -281,8 +350,11 @@
       const std = Math.sqrt(closes.slice(-20).reduce((acc, v) => acc + Math.pow(v - bMid, 2), 0) / 20);
       const bUp = bMid + std * 2;
       const bLow = bMid - std * 2;
-      const mom = last - closes[closes.length - 6];
-      const stoch = Math.min(100, Math.max(0, ((last - Math.min(...closes.slice(-14))) / Math.max(1e-9, Math.max(...closes.slice(-14)) - Math.min(...closes.slice(-14)))) * 100));
+      const mom = last - closes[Math.max(0, closes.length - 6)];
+      const win14 = closes.slice(-14);
+      const min14 = Math.min(...win14);
+      const max14 = Math.max(...win14);
+      const stoch = Math.min(100, Math.max(0, ((last - min14) / Math.max(1e-9, max14 - min14)) * 100));
       const cci = (last - bMid) / Math.max(1e-9, std * 0.015);
       const willR = stoch - 100;
 
@@ -315,12 +387,14 @@
 
       document.getElementById("resMeta").innerHTML =
         `Qiymət: <b>${last.toFixed(dec)}</b> • Əvvəlki: ${prev.toFixed(dec)}<br>` +
-        `Rejim: <b>${hasCal ? "Pocket Option Kalibrasiyalı" : "Standart Seriya (Kalibrasiyasız)"}</b>`;
+        `Mənbə: <b>${sourceLabel}</b>`;
 
       document.getElementById("indGrid").innerHTML = indicators.map(i => {
         const cls = i.sig === "BUY" ? "b" : i.sig === "SELL" ? "s" : "n";
         return `<div class="ind-item"><span class="ind-name">${i.name}</span><span class="ind-val ${cls}">${i.val} (${i.sig})</span></div>`;
       }).join("");
+
+      analyzeBtn.disabled = false;
     }
 
     document.querySelectorAll(".tf-btn").forEach(btn => {
