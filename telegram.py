@@ -154,9 +154,43 @@ def analyze_pair(pair: dict, timeframe: str = "1m") -> str:
     sell_cnt = votes.count("SELL")
     decision = "BUY" if buy_cnt >= sell_cnt else "SELL"
 
-    return (
-        f"📊 *{pair['label']}* ({timeframe}) — *{decision}* ({buy_cnt}/8 BUY)\n"
-        f"Qiymət: `{price:.{dec}f}` | Mənbə: _{source}_\n"
-        f"• RSI: `{r:.1f}` | MACD Hist: `{m_hist:+.{dec}f}`\n"
-        f"• EMA20: `{e20:.{dec}f}` | EMA50: `{e50:.{dec}f}`\n"
-        f"• BB Orta: `{bb_mid:.{dec}f}` | Stoch: `{st_k:.1f
+    lines = [
+        f"📊 *{pair['label']}* ({timeframe}) — *{decision}* ({buy_cnt}/8 BUY)",
+        f"Qiymət: `{price:.{dec}f}` | Mənbə: _{source}_",
+        f"• RSI: `{r:.1f}` | MACD Hist: `{m_hist:+.{dec}f}`",
+        f"• EMA20: `{e20:.{dec}f}` | EMA50: `{e50:.{dec}f}`",
+        f"• BB Orta: `{bb_mid:.{dec}f}` | Stoch: `{st_k:.1f}%`",
+        f"• ATR: `{a_val:.{dec}f}` | ADX: `{d_val:.1f}`",
+    ]
+    return "\n".join(lines)
+
+
+def send_telegram_message(text: str):
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        print("TELEGRAM_BOT_TOKEN və ya TELEGRAM_CHAT_ID təyin olunmayıb; yalnız konsola yazıldı.")
+        print(text)
+        return
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = json.dumps({
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "Markdown"
+    }).encode("utf-8")
+
+    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        resp.read()
+
+
+def main():
+    timeframe = os.getenv("TIMEFRAME", "1m").strip() or "1m"
+    reports = [analyze_pair(p, timeframe) for p in PAIRS]
+    final_msg = "🤖 *OTC 8-İndikator Analiz Hesabatı*\n\n" + "\n\n".join(reports)
+    send_telegram_message(final_msg)
+
+
+if __name__ == "__main__":
+    main()
