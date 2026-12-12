@@ -1,320 +1,195 @@
+import json
 import math
 import os
-import random
-import time
-import requests
+import urllib.parse
+import urllib.request
 
 PAIRS = [
-    "EUR/USD OTC",
-    "GBP/USD OTC",
-    "USD/JPY OTC",
-    "AUD/USD OTC",
-    "USD/CAD OTC",
-]
-
-TIMEFRAMES = [
-    ("5s", "5 saniyə"),
-    ("30s", "30 saniyə"),
-    ("1m", "1 dəqiqə"),
-    ("10m", "10 dəqiqə"),
+    {"label": "EUR/USD OTC", "symbol": "EURUSD=X", "base": 1.0850, "step": 0.0004},
+    {"label": "GBP/USD OTC", "symbol": "GBPUSD=X", "base": 1.2720, "step": 0.0005},
+    {"label": "USD/JPY OTC", "symbol": "USDJPY=X", "base": 154.20, "step": 0.06},
+    {"label": "AUD/USD OTC", "symbol": "AUDUSD=X", "base": 0.6580, "step": 0.0004},
+    {"label": "USD/CAD OTC", "symbol": "USDCAD=X", "base": 1.3890, "step": 0.0005},
 ]
 
 
-def tg_request(token: str, method: str, payload: dict) -> dict:
-  url = f"https://api.telegram.org/bot{token}/{method}"
-  resp = requests.post(url, json=payload, timeout=25)
-  resp.raise_for_status()
-  return resp.json()
+def fallback_series(pair: dict, count: int = 80):
+    price = pair["base"]
+    closes, highs, lows = [], [], []
+    for i in range(count):
+        wave = math.sin(i * 0.28) * pair["step"] * 2.5
+        drift = math.cos(i * 0.15) * pair["step"] * 1.1
+        price = max(0.0001, price + wave + drift)
+        wick = abs(math.cos(i * 0.5)) * pair["step"] * 1.4 + pair["step"] * 0.2
+        closes.append(price)
+        highs.append(price + wick)
+        lows.append(max(0.0001, price - wick))
+    return closes, highs, lows, "Ehtiyat Seriya"
 
 
-def build_series(pair: str, timeframe: str, count: int = 80) -> list[float]:
-  tf_scale = {
-      "5s": 0.00018,
-      "30s": 0.00040,
-      "1m": 0.00060,
-      "10m": 0.00120,
-  }.get(timeframe, 0.00060)
-
-  # Hər çağırışda bir qədər fərqli bazar hərəkəti üçün zaman + seçim əsaslı seed
-  bucket = int(time.time() // 5)
-  seed_val = sum(ord(c) for c in f"{pair}:{timeframe}:{bucket}")
-  rng = random.Random(seed_val)
-
-  base = 150.0 if "JPY" in pair.upper() else 1.10
-  price = base + (seed_val % 19) * (1.5 if "JPY" in pair.upper() else 0.004)
-  series = [price]
-  drift = rng.choice([-0.3, 0.3]) * tf_scale
-
-  for i in range(1, count):
-    wave = math.sin(i / 6.0) * tf_scale * 0.7
-    noise = rng.uniform(-1.0, 1.0) * tf_scale
-    price = max(0.01, price + drift + wave + noise)
-    series.append(price)
-
-  return series
-
-
-def ema(values: list[float], period: int) -> list[float]:
-  k = 2.0 / (period + 1)
-  out = [values[0]]
-  for v in values[1:]:
-    out.append(v * k + out[-1] * (1.0 - k))
-  return out
-
-
-def analyze_8_indicators(closes: list[float]) -> tuple[str, int, int]:
-  buy_votes = 0
-  sell_votes = 0
-
-  # 1. RSI (14)
-  deltas = [closes[i] - closes[i - 1] for i in range(1, len(closes))][-14:]
-  gains = [d for d in deltas if d > 0]
-  losses = [-d for d in deltas if d < 0]
-  avg_gain = sum(gains) / 14.0
-  avg_loss = sum(losses) / 14.0
-  if avg_loss == 0:
-    rsi = 100.0
-  else:
-    rs = avg_gain / avg_loss
-    rsi = 100.0 - (100.0 / (1.0 + rs))
-  if rsi < 45:
-    buy_votes += 1
-  elif rsi > 55:
-    sell_votes += 1
-
-  # 2. MACD (12, 26, 9)
-  ema12 = ema(closes, 12)
-  ema26 = ema(closes, 26)
-  macd_line = [a - b for a, b in zip(ema12, ema26)]
-  signal_line = ema(macd_line, 9)
-  if macd_line[-1] > signal_line[-1]:
-    buy_votes += 1
-  else:
-    sell_votes += 1
-
-  # 3. EMA 20
-  if closes[-1] > ema(closes, 20)[-1]:
-    buy_votes += 1
-  else:
-    sell_votes += 1
-
-  # 4. EMA 50
-  if closes[-1] > ema(closes, 50)[-1]:
-    buy_votes += 1
-  else:
-    sell_votes += 1
-
-  # 5. Bollinger Bands (20, 2)
-  bb_slice = closes[-20:]
-  mid = sum(bb_slice) / len(bb_slice)
-  std = math.sqrt(sum((x - mid) ** 2 for x in bb_slice) / len(bb_slice))
-  lower_bb = mid - 2 * std
-  upper_bb = mid + 2 * std
-  if closes[-1] <= mid and closes[-1] >= lower_bb:
-    buy_votes += 1
-  elif closes[-1] >= mid and closes[-1] <= upper_bb:
-    sell_votes += 1
-  elif closes[-1] < lower_bb:
-    buy_votes += 1
-  else:
-    sell_votes += 1
-
-  # 6. Stochastic (14)
-  low_14 = min(closes[-14:])
-  high_14 = max(closes[-14:])
-  stoch_k = (
-      ((closes[-1] - low_14) / (high_14 - low_14) * 100.0)
-      if high_14 != low_14
-      else 50.0
-  )
-  if stoch_k < 50:
-    buy_votes += 1
-  else:
-    sell_votes += 1
-
-  # 7. ATR (14) impuls istiqaməti
-  _ = sum(abs(closes[i] - closes[i - 1]) for i in range(1, len(closes)))[-14:] / 14.0
-  if closes[-1] >= closes[-2]:
-    buy_votes += 1
-  else:
-    sell_votes += 1
-
-  # 8. ADX (14) istiqamət üstünlüyü
-  dm_plus = sum(
-      max(closes[i] - closes[i - 1], 0.0) for i in range(1, len(closes))
-  )[-14:]
-  dm_minus = sum(
-      max(closes[i - 1] - closes[i], 0.0) for i in range(1, len(closes))
-  )[-14:]
-  if dm_plus >= dm_minus:
-    buy_votes += 1
-  else:
-    sell_votes += 1
-
-  if buy_votes >= sell_votes:
-    return "BUY", buy_votes, sell_votes
-  return "SELL", sell_votes, buy_votes
-
-
-def pair_keyboard() -> dict:
-  rows = [
-      [{"text": p, "callback_data": f"pair:{idx}"}]
-      for idx, p in enumerate(PAIRS)
-  ]
-  return {"inline_keyboard": rows}
-
-
-def timeframe_keyboard(pair_idx: int) -> dict:
-  rows = []
-  for tf_code, tf_label in TIMEFRAMES:
-    rows.append([{
-        "text": tf_label,
-        "callback_data": f"tf:{pair_idx}:{tf_code}",
-    }])
-  rows.append([{"text": "⬅️ Cütlüyü dəyiş", "callback_data": "back:pairs"}])
-  return {"inline_keyboard": rows}
-
-
-def analyze_keyboard(pair_idx: int, tf_code: str) -> dict:
-  return {
-      "inline_keyboard": [
-          [{"text": "🔍 Analiz et", "callback_data": f"run:{pair_idx}:{tf_code}"}],
-          [{"text": "⏱ Vaxtı dəyiş", "callback_data": f"pair:{pair_idx}"}],
-          [{"text": "🔁 Cütlüyü dəyiş", "callback_data": "back:pairs"}],
-      ]
-  }
-
-
-def tf_display(tf_code: str) -> str:
-  for code, label in TIMEFRAMES:
-    if code == tf_code:
-      return label
-  return tf_code
-
-
-def main() -> None:
-  token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-  if not token:
-    raise RuntimeError("TELEGRAM_BOT_TOKEN tapılmadı.")
-
-  offset = 0
-  print("Bot işə düşdü...")
-
-  while True:
+def fetch_series(pair: dict):
+    symbol = urllib.parse.quote(pair["symbol"])
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1m"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
-      data = tg_request(
-          token,
-          "getUpdates",
-          {
-              "offset": offset,
-              "timeout": 20,
-              "allowed_updates": ["message", "callback_query"],
-          },
-      )
-      for item in data.get("result", []):
-        offset = item["update_id"] + 1
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        quote = data["chart"]["result"][0]["indicators"]["quote"][0]
+        raw_c = quote.get("close") or []
+        raw_h = quote.get("high") or []
+        raw_l = quote.get("low") or []
+        closes, highs, lows = [], [], []
+        for c, h, l in zip(raw_c, raw_h, raw_l):
+            if isinstance(c, (int, float)) and not math.isnan(c):
+                closes.append(float(c))
+                highs.append(float(h) if isinstance(h, (int, float)) and not math.isnan(h) else float(c))
+                lows.append(float(l) if isinstance(l, (int, float)) and not math.isnan(l) else float(c))
+        if len(closes) >= 30:
+            return closes[-80:], highs[-80:], lows[-80:], "Real Bazar"
+    except Exception:
+        pass
+    return fallback_series(pair)
 
-        if "message" in item:
-          msg = item["message"]
-          chat_id = msg["chat"]["id"]
-          text = (msg.get("text") or "").strip()
-          if text in ("/start", "start", "menu"):
-            tg_request(
-                token,
-                "sendMessage",
-                {
-                    "chat_id": chat_id,
-                    "text": "1️⃣ Analiz etmək istədiyin 5 OTC cütlüyündən birini seç:",
-                    "reply_markup": pair_keyboard(),
-                },
-            )
 
-        elif "callback_query" in item:
-          cq = item["callback_query"]
-          cq_id = cq["id"]
-          cb_data = cq.get("data", "")
-          msg = cq["message"]
-          chat_id = msg["chat"]["id"]
-          message_id = msg["message_id"]
+def ema(values, period: int):
+    k = 2.0 / (period + 1.0)
+    val = values[0]
+    out = [val]
+    for x in values[1:]:
+        val = x * k + val * (1.0 - k)
+        out.append(val)
+    return out
 
-          tg_request(token, "answerCallbackQuery", {"callback_query_id": cq_id})
 
-          if cb_data == "back:pairs":
-            tg_request(
-                token,
-                "editMessageText",
-                {
-                    "chat_id": chat_id,
-                    "message_id": message_id,
-                    "text": "1️⃣ Analiz etmək istədiyin 5 OTC cütlüyündən birini seç:",
-                    "reply_markup": pair_keyboard(),
-                },
-            )
+def rsi(closes, period: int = 14) -> float:
+    gains = 0.0
+    losses = 0.0
+    for i in range(len(closes) - period, len(closes)):
+        diff = closes[i] - closes[i - 1]
+        if diff >= 0:
+            gains += diff
+        else:
+            losses += abs(diff)
+    avg_gain = gains / period
+    avg_loss = losses / period
+    if avg_loss == 0:
+        return 70.0
+    rs = avg_gain / avg_loss
+    return 100.0 - (100.0 / (1.0 + rs))
 
-          elif cb_data.startswith("pair:"):
-            pair_idx = int(cb_data.split(":")[1])
-            pair = PAIRS[pair_idx]
-            tg_request(
-                token,
-                "editMessageText",
-                {
-                    "chat_id": chat_id,
-                    "message_id": message_id,
-                    "text": (
-                        f"Seçilən cütlük: {pair}\n"
-                        "2️⃣ İndi vaxt aralığını seç:"
-                    ),
-                    "reply_markup": timeframe_keyboard(pair_idx),
-                },
-            )
 
-          elif cb_data.startswith("tf:"):
-            _, idx_str, tf_code = cb_data.split(":")
-            pair = PAIRS[int(idx_str)]
-            tg_request(
-                token,
-                "editMessageText",
-                {
-                    "chat_id": chat_id,
-                    "message_id": message_id,
-                    "text": (
-                        f"Cütlük: {pair}\n"
-                        f"Vaxt aralığı: {tf_display(tf_code)}\n"
-                        "3️⃣ Analiz etmək üçün düyməyə bas:"
-                    ),
-                    "reply_markup": analyze_keyboard(int(idx_str), tf_code),
-                },
-            )
+def macd_hist(closes) -> float:
+    ema12 = ema(closes, 12)
+    ema26 = ema(closes, 26)
+    macd_line = [a - b for a, b in zip(ema12, ema26)]
+    signal_line = ema(macd_line, 9)
+    return macd_line[-1] - signal_line[-1]
 
-          elif cb_data.startswith("run:"):
-            _, idx_str, tf_code = cb_data.split(":")
-            pair_idx = int(idx_str)
-            pair = PAIRS[pair_idx]
-            closes = build_series(pair, tf_code)
-            recommendation, main_votes, _ = analyze_8_indicators(closes)
 
-            result_text = (
-                f"📊 8 İndikator Analizi\n"
-                f"• Cütlük: {pair}\n"
-                f"• Vaxt aralığı: {tf_display(tf_code)}\n"
-                f"• Təklif: {recommendation} ({main_votes}/8)"
-            )
+def bollinger_mid(closes, period: int = 20) -> float:
+    s = closes[-period:]
+    return sum(s) / len(s)
 
-            tg_request(
-                token,
-                "editMessageText",
-                {
-                    "chat_id": chat_id,
-                    "message_id": message_id,
-                    "text": result_text,
-                    "reply_markup": analyze_keyboard(pair_idx, tf_code),
-                },
-            )
 
-    except Exception as exc:
-      print("Xəta:", exc)
-      time.sleep(3)
+def stochastic_k(closes, highs, lows, period: int = 14) -> float:
+    highest = max(highs[-period:])
+    lowest = min(lows[-period:])
+    if highest == lowest:
+        return 50.0
+    return ((closes[-1] - lowest) / (highest - lowest)) * 100.0
+
+
+def atr(closes, highs, lows, period: int = 14) -> float:
+    trs = []
+    for i in range(1, len(closes)):
+        tr = max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+        trs.append(tr)
+    s = trs[-period:]
+    return sum(s) / len(s)
+
+
+def adx(closes, highs, lows, period: int = 14) -> float:
+    plus_dm = 0.0
+    minus_dm = 0.0
+    tr_sum = 0.0
+    for i in range(len(closes) - period, len(closes)):
+        up = highs[i] - highs[i - 1]
+        down = lows[i - 1] - lows[i]
+        plus_dm += up if (up > down and up > 0) else 0.0
+        minus_dm += down if (down > up and down > 0) else 0.0
+        tr = max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+        tr_sum += tr if tr > 0 else 1e-6
+    pdi = (plus_dm / tr_sum) * 100.0
+    mdi = (minus_dm / tr_sum) * 100.0
+    denom = pdi + mdi if (pdi + mdi) != 0 else 1.0
+    return min(100.0, (abs(pdi - mdi) / denom) * 100.0)
+
+
+def analyze_pair(pair: dict, timeframe: str = "1m") -> str:
+    closes, highs, lows, source = fetch_series(pair)
+    price = closes[-1]
+    dec = 3 if price > 10 else 5
+
+    r = rsi(closes, 14)
+    m_hist = macd_hist(closes)
+    e20 = ema(closes, 20)[-1]
+    e50 = ema(closes, 50)[-1]
+    bb_mid = bollinger_mid(closes, 20)
+    st_k = stochastic_k(closes, highs, lows, 14)
+    a_val = atr(closes, highs, lows, 14)
+    d_val = adx(closes, highs, lows, 14)
+
+    votes = [
+        "BUY" if (r < 35 or (35 <= r <= 65 and r >= 50)) else "SELL",
+        "BUY" if m_hist >= 0 else "SELL",
+        "BUY" if price >= e20 else "SELL",
+        "BUY" if price >= e50 else "SELL",
+        "BUY" if price >= bb_mid else "SELL",
+        "BUY" if (st_k < 25 or (25 <= st_k <= 75 and st_k >= 50)) else "SELL",
+        "BUY" if closes[-1] >= closes[-2] else "SELL",
+        "BUY" if e20 >= e50 else "SELL",
+    ]
+
+    buy_cnt = votes.count("BUY")
+    sell_cnt = votes.count("SELL")
+    decision = "BUY" if buy_cnt >= sell_cnt else "SELL"
+
+    return (
+        f"📊 *{pair['label']}* ({timeframe}) — *{decision}* ({buy_cnt}/8 BUY)\n"
+        f"Qiymət: `{price:.{dec}f}` | Mənbə: _{source}_\n"
+        f"• RSI: `{r:.1f}` | MACD Hist: `{m_hist:+.{dec}f}`\n"
+        f"• EMA20: `{e20:.{dec}f}` | EMA50: `{e50:.{dec}f}`\n"
+        f"• BB Orta: `{bb_mid:.{dec}f}` | Stoch: `{st_k:.1f}%`\n"
+        f"• ATR: `{a_val:.{dec}f}` | ADX: `{d_val:.1f}`"
+    )
+
+
+def send_telegram_message(text: str):
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        print("TELEGRAM_BOT_TOKEN və ya TELEGRAM_CHAT_ID təyin olunmayıb; yalnız konsola yazıldı.")
+        print(text)
+        return
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = json.dumps({
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "Markdown"
+    }).encode("utf-8")
+
+    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        resp.read()
+
+
+def main():
+    timeframe = os.getenv("TIMEFRAME", "1m").strip() or "1m"
+    reports = [analyze_pair(p, timeframe) for p in PAIRS]
+    final_msg = "🤖 *OTC 8-İndikator Analiz Hesabatı*\n\n" + "\n\n".join(reports)
+    send_telegram_message(final_msg)
 
 
 if __name__ == "__main__":
-  main()
+    main()
