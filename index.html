@@ -3,298 +3,177 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OTC 8-Indicator Analyzer</title>
+  <title>OTC 8-İndikator Analizator</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #0b1020;
-      --card: #131b33;
-      --card-2: #1a2545;
-      --text: #eef2ff;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #3b82f6;
+      --border: #334155;
+      --accent: #38bdf8;
       --buy: #16a34a;
       --sell: #dc2626;
-      --border: rgba(255, 255, 255, 0.08);
+      --warn: #eab308;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+    * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
+      padding: 16px;
     }
-    .app { max-width: 460px; margin: 0 auto; }
-    .header {
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin: 0 0 6px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
-    }
-    .title { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
-    .sub { font-size: 12px; color: var(--muted); margin: 0; }
-    .section {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 14px;
       margin-bottom: 14px;
     }
-    .sec-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
-    .grid-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .grid-tf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    button.opt {
+
+    .label {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #e2e8f0;
+    }
+
+    .grid-pairs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .grid-tf {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    button.choice {
       background: var(--card-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
       padding: 10px 8px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      transition: 0.15s ease;
     }
-    button.opt.active {
+
+    button.choice.active {
       background: var(--accent);
+      color: #082f49;
       border-color: var(--accent);
-      color: #fff;
     }
-    .analyze-btn {
+
+    button.analyze-btn {
       width: 100%;
-      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      background: linear-gradient(135deg, #0284c7, #2563eb);
       color: #fff;
       border: none;
-      border-radius: 14px;
-      padding: 14px;
+      border-radius: 12px;
+      padding: 13px;
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      margin-bottom: 14px;
+      margin-top: 4px;
     }
-    .result {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      display: none;
+
+    button.analyze-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
-    .badge {
-      display: inline-block;
-      padding: 6px 12px;
-      border-radius: 999px;
+
+    .signal-box {
+      text-align: center;
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 12px;
       font-weight: 800;
-      font-size: 14px;
-      margin-bottom: 10px;
+      font-size: 22px;
+      letter-spacing: 0.5px;
     }
-    .badge.buy { background: rgba(22, 163, 74, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
-    .badge.sell { background: rgba(220, 38, 38, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.4); }
-    .meta { font-size: 13px; color: var(--muted); line-height: 1.5; }
-    .price-box { font-size: 14px; margin: 8px 0; font-weight: 600; }
+
+    .signal-buy {
+      background: rgba(22, 163, 74, 0.18);
+      border: 1px solid var(--buy);
+      color: #4ade80;
+    }
+
+    .signal-sell {
+      background: rgba(220, 38, 38, 0.18);
+      border: 1px solid var(--sell);
+      color: #f87171;
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+
+    .ind-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ind-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+    }
+
+    .ind-name {
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .ind-val {
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .tag-buy { color: #4ade80; }
+    .tag-sell { color: #f87171; }
+    .tag-hold { color: #facc15; }
+
+    .disclaimer {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 12px;
+      line-height: 1.45;
+    }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="header">
-      <h1 class="title">📊 OTC 8-İndikator Analizator</h1>
-      <p class="sub">Yalnız analiz və siqnal • Real bazar məlumatı • Pul yatırma/əməliyyat yoxdur</p>
-    </div>
-
-    <div class="section">
-      <div class="sec-title">1. 5 OTC cütlüyündən birini seç</div>
-      <div class="grid-pairs" id="pairsBox"></div>
-    </div>
-
-    <div class="section">
-      <div class="sec-title">2. Vaxt aralığını seç</div>
-      <div class="grid-tf" id="tfBox"></div>
-    </div>
-
-    <button class="analyze-btn" id="analyzeBtn">🔍 Analiz et</button>
-
-    <div class="result" id="resultBox">
-      <div id="badge" class="badge"></div>
-      <div class="price-box" id="priceInfo"></div>
-      <div class="meta" id="detailInfo"></div>
-    </div>
-  </div>
-
-  <script>
-    const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
-
-    const PAIRS = [
-      { label: "EUR/USD OTC", symbol: "EURUSD=X" },
-      { label: "GBP/USD OTC", symbol: "GBPUSD=X" },
-      { label: "USD/JPY OTC", symbol: "USDJPY=X" },
-      { label: "AUD/USD OTC", symbol: "AUDUSD=X" },
-      { label: "USD/CAD OTC", symbol: "USDCAD=X" },
-    ];
-
-    const TIMEFRAMES = [
-      { code: "5s", label: "5s", yfInterval: "1m", range: "1d" },
-      { code: "30s", label: "30s", yfInterval: "1m", range: "1d" },
-      { code: "1m", label: "1 dəq", yfInterval: "1m", range: "1d" },
-      { code: "10m", label: "10 dəq", yfInterval: "5m", range: "5d" },
-    ];
-
-    let selectedPair = PAIRS[0];
-    let selectedTf = TIMEFRAMES[2];
-
-    const pairsBox = document.getElementById("pairsBox");
-    const tfBox = document.getElementById("tfBox");
-
-    PAIRS.forEach((p, idx) => {
-      const btn = document.createElement("button");
-      btn.className = "opt" + (idx === 0 ? " active" : "");
-      btn.textContent = p.label;
-      btn.onclick = () => {
-        document.querySelectorAll("#pairsBox .opt").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedPair = p;
-      };
-      pairsBox.appendChild(btn);
-    });
-
-    TIMEFRAMES.forEach((tf, idx) => {
-      const btn = document.createElement("button");
-      btn.className = "opt" + (idx === 2 ? " active" : "");
-      btn.textContent = tf.label;
-      btn.onclick = () => {
-        document.querySelectorAll("#tfBox .opt").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedTf = tf;
-      };
-      tfBox.appendChild(btn);
-    });
-
-    function emaSeries(values, period) {
-      const k = 2 / (period + 1);
-      const out = [values[0]];
-      for (let i = 1; i < values.length; i++) {
-        out.push(values[i] * k + out[i - 1] * (1 - k));
-      }
-      return out;
-    }
-
-    function analyze8Indicators(closes) {
-      let buy = 0, sell = 0;
-
-      // 1. RSI (14)
-      const slice14 = closes.slice(-15);
-      let gains = 0, losses = 0;
-      for (let i = 1; i < slice14.length; i++) {
-        const diff = slice14[i] - slice14[i - 1];
-        if (diff > 0) gains += diff; else losses += Math.abs(diff);
-      }
-      const avgGain = gains / 14, avgLoss = losses / 14;
-      const rsi = avgLoss === 0 ? 100 : 100 - (100 / (1 + (avgGain / avgLoss)));
-      if (rsi < 45) buy++; else if (rsi > 55) sell++;
-
-      // 2. MACD (12, 26, 9)
-      const e12 = emaSeries(closes, 12);
-      const e26 = emaSeries(closes, 26);
-      const macd = e12.map((v, i) => v - e26[i]);
-      const sig = emaSeries(macd, 9);
-      if (macd[macd.length - 1] > sig[sig.length - 1]) buy++; else sell++;
-
-      // 3. EMA 20
-      const e20 = emaSeries(closes, 20);
-      if (closes[closes.length - 1] > e20[e20.length - 1]) buy++; else sell++;
-
-      // 4. EMA 50
-      const e50 = emaSeries(closes, 50);
-      if (closes[closes.length - 1] > e50[e50.length - 1]) buy++; else sell++;
-
-      // 5. Bollinger Bands (20, 2)
-      const bb20 = closes.slice(-20);
-      const mid = bb20.reduce((a, b) => a + b, 0) / bb20.length;
-      const std = Math.sqrt(bb20.reduce((a, b) => a + Math.pow(b - mid, 2), 0) / bb20.length);
-      const lower = mid - 2 * std;
-      const upper = mid + 2 * std;
-      const last = closes[closes.length - 1];
-      if (last <= mid && last >= lower || last < lower) buy++; else sell++;
-
-      // 6. Stochastic (14)
-      const low14 = Math.min(...closes.slice(-14));
-      const high14 = Math.max(...closes.slice(-14));
-      const stoch = high14 === low14 ? 50 : ((last - low14) / (high14 - low14)) * 100;
-      if (stoch < 50) buy++; else sell++;
-
-      // 7. ATR (14) impulse
-      let atrSum = 0;
-      for (let i = closes.length - 14; i < closes.length; i++) {
-        atrSum += Math.abs(closes[i] - closes[i - 1]);
-      }
-      const atr = atrSum / 14;
-      if (last >= closes[closes.length - 2]) buy++; else sell++;
-
-      // 8. ADX (14) directional pressure
-      let dmPlus = 0, dmMinus = 0;
-      for (let i = closes.length - 14; i < closes.length; i++) {
-        const up = closes[i] - closes[i - 1];
-        const dn = closes[i - 1] - closes[i];
-        if (up > 0) dmPlus += up;
-        if (dn > 0) dmMinus += dn;
-      }
-      if (dmPlus >= dmMinus) buy++; else sell++;
-
-      const decision = buy >= sell ? "BUY" : "SELL";
-      const votes = decision === "BUY" ? buy : sell;
-      return { decision, votes, rsi: rsi.toFixed(1), atr: atr.toFixed(5) };
-    }
-
-    async function fetchRealCloses(pairObj, tfObj) {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(pairObj.symbol)}?interval=${tfObj.yfInterval}&range=${tfObj.range}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Bazar sorğusu alınmadı");
-      const json = await res.json();
-      const closesRaw = json?.chart?.result?.[0]?.indicators?.quote?.[0]?.close || [];
-      const clean = closesRaw.filter(v => typeof v === "number" && !Number.isNaN(v));
-      if (clean.length < 30) throw new Error("Kifayət qədər şam yoxdur");
-      return { closes: clean, source: "Real Bazar (Yahoo FX)" };
-    }
-
-    function fallbackCloses(pairLabel) {
-      const base = pairLabel.includes("JPY") ? 152.0 : 1.095;
-      const arr = [base];
-      for (let i = 1; i < 80; i++) {
-        const step = (Math.sin(i * 0.35) * 0.0005 + Math.cos(i * 0.17) * 0.0003) * (pairLabel.includes("JPY") ? 120 : 1);
-        arr.push(Math.max(0.01, arr[i - 1] + step));
-      }
-      return { closes: arr, source: "Ehtiyat Seriya" };
-    }
-
-    document.getElementById("analyzeBtn").onclick = async () => {
-      const resultBox = document.getElementById("resultBox");
-      const badge = document.getElementById("badge");
-      const priceInfo = document.getElementById("priceInfo");
-      const detailInfo = document.getElementById("detailInfo");
-
-      resultBox.style.display = "block";
-      badge.className = "badge";
-      badge.textContent = "Analiz edilir...";
-      priceInfo.textContent = `${selectedPair.label} • ${selectedTf.label}`;
-      detailInfo.textContent = "8 indikator hesablanır...";
-
-      let dataObj;
-      try {
-        dataObj = await fetchRealCloses(selectedPair, selectedTf);
-      } catch (_) {
-        dataObj = fallbackCloses(selectedPair.label);
-      }
-
-      const res = analyze8Indicators(dataObj.closes);
-      const lastPrice = dataObj.closes[dataObj.closes.length - 1];
-      const decimals = selectedPair.label.includes("JPY") ? 3 : 5;
-
-      badge.className = "badge " + (res.decision === "BUY" ? "buy" : "sell");
-      badge.textContent = `${res.decision} (${res.votes}/8)`;
-      priceInfo.textContent = `Cütlük: ${selectedPair.label} | Vaxt: ${selectedTf.label} | Qiymət: ${lastPrice.toFixed(decimals)}`;
-      detailInfo.innerHTML =
-        `Mənbə: <b>${dataObj.source}</b><br>` +
-        `RSI(14): <b>${res.rsi}</b> • ATR(14): <b>${res.atr}</b><br>` +
-        `İndikatorlar: RSI, MACD, EMA20, EMA50, Bollinger Bands, Stochastic, ATR, ADX`;
-    };
-  </script>
-</body>
-</html>
+  <div class="container">
+    <h1>OTC 8-İndikator Analizator</h1>
+    <div class="subtitle">Cütlük və vaxt aralığı
