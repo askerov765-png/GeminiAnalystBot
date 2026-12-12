@@ -1,15 +1,25 @@
-name: Send Telegram Message
+name: OTC 8-Indicator Analyzer
 
 on:
   workflow_dispatch:
     inputs:
-      message:
-        description: "Göndəriləcək mesaj"
-        required: false
-        default: "GeminiAnalystBot işə düşdü — test mesajı"
+      pairs:
+        description: "5 OTC cütlüyü (vergüllə ayır)"
+        required: true
+        default: "EUR/USD OTC, GBP/USD OTC, USD/JPY OTC, AUD/USD OTC, USD/CAD OTC"
+      timeframe:
+        description: "Analiz vaxt aralığı"
+        required: true
+        type: choice
+        default: "1m"
+        options:
+          - "10s"
+          - "30s"
+          - "1m"
+          - "10m"
 
 jobs:
-  notify:
+  analyze:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
@@ -23,8 +33,8 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
-      - name: Send message
+      - name: Run 8-indicator OTC analysis
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python send_telegram.py "${{ inputs.message }}"
+        run: python analyze_otc.py "${{ inputs.pairs }}" "${{ inputs.timeframe }}"
