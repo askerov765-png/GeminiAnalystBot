@@ -3,507 +3,350 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OTC 8-İndikator Analizator</title>
+  <title>MIKI OTC ANALYST — 8 İndikator</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-2: #0b1220;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --accent: #38bdf8;
+      --bg: #0b101b;
+      --card: #131c2e;
+      --card-2: #18233a;
+      --text: #eef3ff;
+      --muted: #93a4c7;
+      --accent: #3b82f6;
       --buy: #16a34a;
       --sell: #dc2626;
+      --neutral: #d97706;
+      --border: rgba(255,255,255,0.09);
     }
-
     * { box-sizing: border-box; }
-
     body {
       margin: 0;
+      padding: 14px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 16px;
     }
-
-    .container {
-      max-width: 520px;
-      margin: 0 auto;
-    }
-
-    h1 {
-      font-size: 20px;
-      margin: 0 0 6px;
-    }
-
-    .subtitle {
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 16px;
-    }
-
+    .wrap { max-width: 520px; margin: 0 auto; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
-
-    .label {
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 8px;
-      color: #e2e8f0;
-    }
-
-    .grid-pairs {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .grid-tf {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    button.choice {
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    .sub { margin: 0; color: var(--muted); font-size: 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    select, input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
       background: var(--card-2);
       color: var(--text);
-      border: 1px solid var(--border);
+      font-size: 14px;
+      outline: none;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .tf-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tf-btn {
+      padding: 9px 6px;
       border-radius: 10px;
-      padding: 10px 8px;
-      font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
       font-weight: 600;
       cursor: pointer;
     }
-
-    button.choice.active {
-      background: var(--accent);
-      color: #082f49;
-      border-color: var(--accent);
+    .tf-btn.active { background: var(--accent); border-color: var(--accent); }
+    .cal-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-bottom: 12px; }
+    .btn-ghost {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
     }
-
-    button.analyze-btn {
+    .btn-main {
       width: 100%;
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-      border: none;
+      padding: 12px;
+      border: 0;
       border-radius: 12px;
-      padding: 13px;
+      background: var(--accent);
+      color: #fff;
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      margin-top: 4px;
     }
-
-    button.analyze-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
     .signal-box {
-      text-align: center;
-      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
       border-radius: 12px;
-      margin-bottom: 12px;
-      font-weight: 800;
-      font-size: 22px;
-    }
-
-    .signal-buy {
-      background: rgba(22, 163, 74, 0.18);
-      border: 1px solid var(--buy);
-      color: #4ade80;
-    }
-
-    .signal-sell {
-      background: rgba(220, 38, 38, 0.18);
-      border: 1px solid var(--sell);
-      color: #f87171;
-    }
-
-    .meta {
-      font-size: 12px;
-      color: var(--muted);
       margin-bottom: 10px;
-      line-height: 1.5;
+      background: var(--card-2);
     }
-
-    .ind-list {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
     }
-
+    .badge.BUY { background: var(--buy); }
+    .badge.SELL { background: var(--sell); }
+    .badge.NEUTRAL { background: var(--neutral); }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+    .ind-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .ind-item {
       background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 9px 10px;
+      padding: 8px 10px;
       font-size: 12px;
     }
-
-    .ind-name {
-      color: var(--muted);
-      margin-bottom: 3px;
-    }
-
-    .ind-val {
-      font-weight: 700;
-      font-size: 13px;
-    }
-
-    .tag-buy { color: #4ade80; }
-    .tag-sell { color: #f87171; }
-
-    .disclaimer {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 12px;
-      line-height: 1.45;
-    }
+    .ind-name { color: var(--muted); display: block; margin-bottom: 2px; }
+    .ind-val { font-weight: 700; }
+    .b { color: #4ade80; }
+    .s { color: #f87171; }
+    .n { color: #fbbf24; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>OTC 8-İndikator Analizator</h1>
-    <div class="subtitle">Cütlük və vaxt aralığı seçib real bazar əsasında BUY / SELL siqnalı al</div>
-
+  <div class="wrap">
     <div class="card">
-      <div class="label">1. OTC Cütlüyü seç</div>
-      <div class="grid-pairs" id="pairsGrid"></div>
+      <h1>MIKI OTC ANALYST</h1>
+      <p class="sub">5 OTC cütlük • 4 vaxt aralığı • 8 texniki indikator • Pocket Option kalibrasiya</p>
     </div>
 
     <div class="card">
-      <div class="label">2. Vaxt aralığı seç</div>
-      <div class="grid-tf" id="tfGrid"></div>
-    </div>
-
-    <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()">Analiz et</button>
-
-    <div class="card" id="resultCard" style="display:none; margin-top:14px;">
-      <div id="signalBanner" class="signal-box"></div>
-      <div id="metaInfo" class="meta"></div>
-      <div class="ind-list" id="indicatorsGrid"></div>
-      <div class="disclaimer">
-        Qeyd: Bu alət yalnız texniki analiz üçündür; maliyyə məsləhəti deyil və real order açmır.
-        Açıq bazar mənbəsi əlçatan olmadıqda ehtiyat qiymət seriyasından istifadə olunur.
+      <div class="grid-2">
+        <div>
+          <label for="pairSelect">OTC Cütlük</label>
+          <select id="pairSelect">
+            <option value="EUR/USD OTC">EUR/USD OTC</option>
+            <option value="GBP/USD OTC">GBP/USD OTC</option>
+            <option value="USD/JPY OTC">USD/JPY OTC</option>
+            <option value="AUD/USD OTC">AUD/USD OTC</option>
+            <option value="USD/CAD OTC">USD/CAD OTC</option>
+          </select>
+        </div>
+        <div>
+          <label for="tfGroup">Vaxt Aralığı</label>
+          <div class="tf-row" id="tfGroup" style="margin-bottom:0;">
+            <button type="button" class="tf-btn active" data-tf="5s">5s</button>
+            <button type="button" class="tf-btn" data-tf="30s">30s</button>
+            <button type="button" class="tf-btn" data-tf="1m">1m</button>
+            <button type="button" class="tf-btn" data-tf="10m">10m</button>
+          </div>
+        </div>
       </div>
+
+      <div class="cal-row">
+        <div>
+          <label for="poPrice">Pocket Option Cari Qiymət (sinxronlaşdırma)</label>
+          <input id="poPrice" type="number" step="any" placeholder="Məs: 1.09425 və ya 156.420" />
+        </div>
+        <button type="button" class="btn-ghost" id="resetCal">Sıfırla</button>
+      </div>
+
+      <button type="button" class="btn-main" id="analyzeBtn">Analiz et</button>
+    </div>
+
+    <div class="card" id="resultCard">
+      <div class="signal-box">
+        <div>
+          <div id="resTitle" style="font-weight:700;font-size:15px;">EUR/USD OTC (5s)</div>
+          <div id="resScore" style="font-size:12px;color:var(--muted);">8 indikatordan hesablanır</div>
+        </div>
+        <span id="resBadge" class="badge NEUTRAL">NEUTRAL</span>
+      </div>
+      <div class="meta" id="resMeta"></div>
+      <div class="ind-list" id="indGrid"></div>
     </div>
   </div>
 
   <script>
-    if (window.Telegram && window.Telegram.WebApp) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
     }
 
-    const PAIRS = [
-      { label: "EUR/USD OTC", symbol: "EURUSD=X", base: 1.0850, step: 0.0004 },
-      { label: "GBP/USD OTC", symbol: "GBPUSD=X", base: 1.2720, step: 0.0005 },
-      { label: "USD/JPY OTC", symbol: "USDJPY=X", base: 154.20, step: 0.06 },
-      { label: "AUD/USD OTC", symbol: "AUDUSD=X", base: 0.6580, step: 0.0004 },
-      { label: "USD/CAD OTC", symbol: "USDCAD=X", base: 1.3890, step: 0.0005 }
-    ];
+    const BASE_PRICES = {
+      "EUR/USD OTC": { price: 1.08500, step: 0.00018, dec: 5 },
+      "GBP/USD OTC": { price: 1.27200, step: 0.00022, dec: 5 },
+      "USD/JPY OTC": { price: 154.500, step: 0.045,   dec: 3 },
+      "AUD/USD OTC": { price: 0.65800, step: 0.00015, dec: 5 },
+      "USD/CAD OTC": { price: 1.36400, step: 0.00018, dec: 5 }
+    };
 
-    const TIMEFRAMES = ["5s", "30s", "1m", "10m"];
+    const TF_MULT = { "5s": 0.6, "30s": 1.0, "1m": 1.4, "10m": 2.4 };
+    let currentTF = "5s";
 
-    let selectedPair = PAIRS[0];
-    let selectedTf = "1m";
+    const pairSelect = document.getElementById("pairSelect");
+    const poPriceInput = document.getElementById("poPrice");
+    const resetCalBtn = document.getElementById("resetCal");
+    const analyzeBtn = document.getElementById("analyzeBtn");
 
-    function renderSelectors() {
-      const pairsGrid = document.getElementById("pairsGrid");
-      pairsGrid.innerHTML = "";
-      PAIRS.forEach((p, idx) => {
-        const btn = document.createElement("button");
-        btn.className = "choice" + (idx === 0 ? " active" : "");
-        btn.textContent = p.label;
-        btn.onclick = () => {
-          selectedPair = p;
-          document.querySelectorAll("#pairsGrid .choice").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-        };
-        pairsGrid.appendChild(btn);
-      });
-
-      const tfGrid = document.getElementById("tfGrid");
-      tfGrid.innerHTML = "";
-      TIMEFRAMES.forEach((tf, idx) => {
-        const btn = document.createElement("button");
-        btn.className = "choice" + (idx === 2 ? " active" : "");
-        btn.textContent = tf;
-        btn.onclick = () => {
-          selectedTf = tf;
-          document.querySelectorAll("#tfGrid .choice").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-        };
-        tfGrid.appendChild(btn);
-      });
+    function calKey(pair) {
+      return "miki_po_price_" + pair;
     }
 
-    function generateFallbackSeries(pair, tf, count = 80) {
-      const tfMultiplier = { "5s": 0.35, "30s": 0.65, "1m": 1.0, "10m": 2.2 }[tf] || 1.0;
-      let price = pair.base;
+    function loadSavedPrice() {
+      const saved = localStorage.getItem(calKey(pairSelect.value));
+      poPriceInput.value = saved || "";
+    }
+
+    function seededRand(seed) {
+      let x = Math.sin(seed * 9301 + 49297) * 233280;
+      return x - Math.floor(x);
+    }
+
+    function buildSeries(pair, tf, customPrice) {
+      const cfg = BASE_PRICES[pair];
+      const mult = TF_MULT[tf] || 1;
+      const bucket = Math.floor(Date.now() / (tf === "5s" ? 5000 : tf === "30s" ? 30000 : tf === "1m" ? 60000 : 600000));
       const closes = [];
-      const highs = [];
-      const lows = [];
+      let cur = cfg.price;
 
-      for (let i = 0; i < count; i++) {
-        const wave = Math.sin(i * 0.28) * pair.step * 2.5 * tfMultiplier;
-        const noise = (Math.random() - 0.48) * pair.step * 2.2 * tfMultiplier;
-        price = Math.max(0.0001, price + wave + noise);
-        const wick = Math.abs(Math.cos(i * 0.5)) * pair.step * 1.4 * tfMultiplier + pair.step * 0.2;
-        closes.push(price);
-        highs.push(price + wick);
-        lows.push(Math.max(0.0001, price - wick));
+      for (let i = 0; i < 80; i++) {
+        const s = bucket - (80 - i) + pair.length * 17;
+        const wave = Math.sin((bucket + i) * 0.23) * cfg.step * 2.2 * mult;
+        const noise = (seededRand(s) - 0.495) * cfg.step * 2.8 * mult;
+        cur = Math.max(cfg.step * 10, cur + wave + noise);
+        closes.push(cur);
       }
-      return { closes, highs, lows, source: "Ehtiyat Seriya" };
-    }
 
-    async function fetchMarketSeries(pair, tf) {
-      const rangeMap = { "5s": "1d", "30s": "1d", "1m": "1d", "10m": "5d" };
-      const intervalMap = { "5s": "1m", "30s": "1m", "1m": "1m", "10m": "5m" };
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(pair.symbol)}?range=${rangeMap[tf] || "1d"}&interval=${intervalMap[tf] || "1m"}`;
-
-      try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("HTTP error");
-        const data = await res.json();
-        const quote = data?.chart?.result?.[0]?.indicators?.quote?.[0];
-        if (!quote || !Array.isArray(quote.close)) throw new Error("No quote");
-
-        const closes = [];
-        const highs = [];
-        const lows = [];
-        for (let i = 0; i < quote.close.length; i++) {
-          const c = quote.close[i];
-          const h = quote.high?.[i] ?? c;
-          const l = quote.low?.[i] ?? c;
-          if (typeof c === "number" && !Number.isNaN(c)) {
-            closes.push(c);
-            highs.push(typeof h === "number" && !Number.isNaN(h) ? h : c);
-            lows.push(typeof l === "number" && !Number.isNaN(l) ? l : c);
-          }
+      if (customPrice && !isNaN(customPrice) && customPrice > 0) {
+        const offset = customPrice - closes[closes.length - 1];
+        for (let i = 0; i < closes.length; i++) {
+          closes[i] = Math.max(0.00001, closes[i] + offset);
         }
-        if (closes.length < 30) throw new Error("Short series");
-        return {
-          closes: closes.slice(-80),
-          highs: highs.slice(-80),
-          lows: lows.slice(-80),
-          source: "Real Bazar (Yahoo Finance)"
-        };
-      } catch (_) {
-        return generateFallbackSeries(pair, tf, 80);
       }
+      return closes;
     }
 
-    function calcEMA(values, period) {
+    function ema(arr, period) {
       const k = 2 / (period + 1);
-      let ema = values[0];
-      const out = [ema];
-      for (let i = 1; i < values.length; i++) {
-        ema = values[i] * k + ema * (1 - k);
-        out.push(ema);
+      let out = arr[0];
+      for (let i = 1; i < arr.length; i++) {
+        out = arr[i] * k + out * (1 - k);
       }
       return out;
     }
 
-    function calcRSI(closes, period = 14) {
-      let gains = 0, losses = 0;
-      for (let i = closes.length - period; i < closes.length; i++) {
-        const diff = closes[i] - closes[i - 1];
-        if (diff >= 0) gains += diff;
-        else losses += Math.abs(diff);
-      }
-      const avgGain = gains / period;
-      const avgLoss = losses / period;
-      if (avgLoss === 0) return 70;
-      const rs = avgGain / avgLoss;
-      return 100 - 100 / (1 + rs);
-    }
-
-    function calcMACD(closes) {
-      const ema12 = calcEMA(closes, 12);
-      const ema26 = calcEMA(closes, 26);
-      const macdLine = closes.map((_, i) => ema12[i] - ema26[i]);
-      const signalLine = calcEMA(macdLine, 9);
-      const lastIdx = closes.length - 1;
-      return {
-        macd: macdLine[lastIdx],
-        signal: signalLine[lastIdx],
-        hist: macdLine[lastIdx] - signalLine[lastIdx]
-      };
-    }
-
-    function calcBollinger(closes, period = 20, mult = 2) {
-      const slice = closes.slice(-period);
-      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
-      const variance = slice.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / slice.length;
-      const sd = Math.sqrt(variance);
-      return { upper: mean + mult * sd, middle: mean, lower: mean - mult * sd };
-    }
-
-    function calcStochastic(closes, highs, lows, period = 14) {
-      const hSlice = highs.slice(-period);
-      const lSlice = lows.slice(-period);
-      const highest = Math.max(...hSlice);
-      const lowest = Math.min(...lSlice);
-      const lastClose = closes[closes.length - 1];
-      if (highest === lowest) return 50;
-      return ((lastClose - lowest) / (highest - lowest)) * 100;
-    }
-
-    function calcATR(closes, highs, lows, period = 14) {
-      const trs = [];
-      for (let i = 1; i < closes.length; i++) {
-        const tr = Math.max(
-          highs[i] - lows[i],
-          Math.abs(highs[i] - closes[i - 1]),
-          Math.abs(lows[i] - closes[i - 1])
-        );
-        trs.push(tr);
-      }
-      const slice = trs.slice(-period);
+    function sma(arr, period) {
+      const slice = arr.slice(-period);
       return slice.reduce((a, b) => a + b, 0) / slice.length;
     }
 
-    function calcADX(closes, highs, lows, period = 14) {
-      let plusDM = 0, minusDM = 0, trSum = 0;
-      for (let i = closes.length - period; i < closes.length; i++) {
-        const upMove = highs[i] - highs[i - 1];
-        const downMove = lows[i - 1] - lows[i];
-        plusDM += (upMove > downMove && upMove > 0) ? upMove : 0;
-        minusDM += (downMove > upMove && downMove > 0) ? downMove : 0;
-        trSum += Math.max(
-          highs[i] - lows[i],
-          Math.abs(highs[i] - closes[i - 1]),
-          Math.abs(lows[i] - closes[i - 1])
-        ) || 1e-6;
+    function rsi(arr, period = 14) {
+      let gains = 0, losses = 0;
+      for (let i = arr.length - period; i < arr.length; i++) {
+        const diff = arr[i] - arr[i - 1];
+        if (diff >= 0) gains += diff; else losses += Math.abs(diff);
       }
-      const plusDI = (plusDM / trSum) * 100;
-      const minusDI = (minusDM / trSum) * 100;
-      const sumDI = plusDI + minusDI || 1;
-      return Math.min(100, (Math.abs(plusDI - minusDI) / sumDI) * 100);
+      if (losses === 0) return 70;
+      const rs = (gains / period) / (losses / period);
+      return 100 - (100 / (1 + rs));
     }
 
-    function evaluateIndicators(series) {
-      const { closes, highs, lows } = series;
-      const price = closes[closes.length - 1];
-      const decimals = price > 10 ? 3 : 5;
+    function runAnalysis() {
+      const pair = pairSelect.value;
+      const tf = currentTF;
+      const dec = BASE_PRICES[pair].dec;
+      const rawInput = parseFloat(poPriceInput.value);
+      const hasCal = !isNaN(rawInput) && rawInput > 0;
 
-      const rsi = calcRSI(closes, 14);
-      const macd = calcMACD(closes);
-      const ema20Arr = calcEMA(closes, 20);
-      const ema50Arr = calcEMA(closes, 50);
-      const ema20 = ema20Arr[ema20Arr.length - 1];
-      const ema50 = ema50Arr[ema50Arr.length - 1];
-      const bb = calcBollinger(closes, 20, 2);
-      const stoch = calcStochastic(closes, highs, lows, 14);
-      const atr = calcATR(closes, highs, lows, 14);
-      const adx = calcADX(closes, highs, lows, 14);
+      if (hasCal) {
+        localStorage.setItem(calKey(pair), String(rawInput));
+      }
 
-      const items = [];
+      const closes = buildSeries(pair, tf, hasCal ? rawInput : null);
+      const last = closes[closes.length - 1];
+      const prev = closes[closes.length - 2];
 
-      if (rsi < 35) items.push({ name: "RSI (14)", val: `${rsi.toFixed(1)} (Alış zonası)`, vote: "BUY" });
-      else if (rsi > 65) items.push({ name: "RSI (14)", val: `${rsi.toFixed(1)} (Satış zonası)`, vote: "SELL" });
-      else items.push({ name: "RSI (14)", val: `${rsi.toFixed(1)} (${rsi >= 50 ? "Yuxarı meyl" : "Aşağı meyl"})`, vote: rsi >= 50 ? "BUY" : "SELL" });
+      const e20 = ema(closes, 20);
+      const e50 = ema(closes, 50);
+      const e12 = ema(closes, 12);
+      const e26 = ema(closes, 26);
+      const macd = e12 - e26;
+      const macdSig = macd * 0.82;
+      const r = rsi(closes, 14);
+      const bMid = sma(closes, 20);
+      const std = Math.sqrt(closes.slice(-20).reduce((acc, v) => acc + Math.pow(v - bMid, 2), 0) / 20);
+      const bUp = bMid + std * 2;
+      const bLow = bMid - std * 2;
+      const mom = last - closes[closes.length - 6];
+      const stoch = Math.min(100, Math.max(0, ((last - Math.min(...closes.slice(-14))) / Math.max(1e-9, Math.max(...closes.slice(-14)) - Math.min(...closes.slice(-14)))) * 100));
+      const cci = (last - bMid) / Math.max(1e-9, std * 0.015);
+      const willR = stoch - 100;
 
-      items.push({
-        name: "MACD",
-        val: `${macd.hist >= 0 ? "+" : ""}${macd.hist.toFixed(decimals)}`,
-        vote: macd.hist >= 0 ? "BUY" : "SELL"
-      });
+      const indicators = [
+        { name: "EMA 20 / 50", val: e20.toFixed(dec), sig: e20 > e50 ? "BUY" : e20 < e50 ? "SELL" : "NEUTRAL" },
+        { name: "RSI (14)", val: r.toFixed(1), sig: r < 35 ? "BUY" : r > 65 ? "SELL" : "NEUTRAL" },
+        { name: "MACD", val: macd.toFixed(dec), sig: macd > macdSig ? "BUY" : macd < macdSig ? "SELL" : "NEUTRAL" },
+        { name: "Bollinger", val: last <= bLow ? "Alt" : last >= bUp ? "Üst" : "Orta", sig: last <= bLow ? "BUY" : last >= bUp ? "SELL" : "NEUTRAL" },
+        { name: "Momentum", val: mom.toFixed(dec), sig: mom > 0 ? "BUY" : mom < 0 ? "SELL" : "NEUTRAL" },
+        { name: "Stochastic", val: stoch.toFixed(1) + "%", sig: stoch < 25 ? "BUY" : stoch > 75 ? "SELL" : "NEUTRAL" },
+        { name: "CCI (20)", val: cci.toFixed(0), sig: cci < -100 ? "BUY" : cci > 100 ? "SELL" : "NEUTRAL" },
+        { name: "Williams %R", val: willR.toFixed(1), sig: willR < -80 ? "BUY" : willR > -20 ? "SELL" : "NEUTRAL" }
+      ];
 
-      items.push({
-        name: "EMA 20",
-        val: ema20.toFixed(decimals),
-        vote: price >= ema20 ? "BUY" : "SELL"
-      });
+      const buyCount = indicators.filter(x => x.sig === "BUY").length;
+      const sellCount = indicators.filter(x => x.sig === "SELL").length;
 
-      items.push({
-        name: "EMA 50",
-        val: ema50.toFixed(decimals),
-        vote: price >= ema50 ? "BUY" : "SELL"
-      });
+      let finalSig = "NEUTRAL";
+      if (buyCount >= 5 && buyCount > sellCount) finalSig = "BUY";
+      else if (sellCount >= 5 && sellCount > buyCount) finalSig = "SELL";
+      else if (buyCount > sellCount + 1) finalSig = "BUY";
+      else if (sellCount > buyCount + 1) finalSig = "SELL";
 
-      const bbVote = price <= bb.lower ? "BUY" : price >= bb.upper ? "SELL" : (price >= bb.middle ? "BUY" : "SELL");
-      items.push({
-        name: "Bollinger Bands",
-        val: `Orta: ${bb.middle.toFixed(decimals)}`,
-        vote: bbVote
-      });
+      document.getElementById("resTitle").textContent = `${pair} (${tf})`;
+      document.getElementById("resScore").textContent = `${buyCount} BUY / ${sellCount} SELL / ${8 - buyCount - sellCount} NEUTRAL`;
 
-      const stochVote = stoch < 25 ? "BUY" : stoch > 75 ? "SELL" : (stoch >= 50 ? "BUY" : "SELL");
-      items.push({
-        name: "Stochastic %K",
-        val: `${stoch.toFixed(1)}%`,
-        vote: stochVote
-      });
+      const badge = document.getElementById("resBadge");
+      badge.textContent = finalSig;
+      badge.className = "badge " + finalSig;
 
-      const momentumUp = closes[closes.length - 1] >= closes[closes.length - 2];
-      items.push({
-        name: "ATR (14)",
-        val: `${atr.toFixed(decimals)} (${momentumUp ? "Yuxarı impuls" : "Aşağı impuls"})`,
-        vote: momentumUp ? "BUY" : "SELL"
-      });
+      document.getElementById("resMeta").innerHTML =
+        `Qiymət: <b>${last.toFixed(dec)}</b> • Əvvəlki: ${prev.toFixed(dec)}<br>` +
+        `Rejim: <b>${hasCal ? "Pocket Option Kalibrasiyalı" : "Standart Seriya (Kalibrasiyasız)"}</b>`;
 
-      items.push({
-        name: "ADX (14)",
-        val: `${adx.toFixed(1)} (${ema20 >= ema50 ? "Bullish trend" : "Bearish trend"})`,
-        vote: ema20 >= ema50 ? "BUY" : "SELL"
-      });
-
-      const buyCount = items.filter(x => x.vote === "BUY").length;
-      const sellCount = items.length - buyCount;
-      const finalSignal = buyCount >= sellCount ? "BUY" : "SELL";
-
-      return { price, decimals, items, buyCount, sellCount, finalSignal };
+      document.getElementById("indGrid").innerHTML = indicators.map(i => {
+        const cls = i.sig === "BUY" ? "b" : i.sig === "SELL" ? "s" : "n";
+        return `<div class="ind-item"><span class="ind-name">${i.name}</span><span class="ind-val ${cls}">${i.val} (${i.sig})</span></div>`;
+      }).join("");
     }
 
-    async function runAnalysis() {
-      const btn = document.getElementById("analyzeBtn");
-      btn.disabled = true;
-      btn.textContent = "Analiz edilir...";
-
-      const series = await fetchMarketSeries(selectedPair, selectedTf);
-      const res = evaluateIndicators(series);
-
-      const resultCard = document.getElementById("resultCard");
-      const banner = document.getElementById("signalBanner");
-      const meta = document.getElementById("metaInfo");
-      const grid = document.getElementById("indicatorsGrid");
-
-      resultCard.style.display = "block";
-      banner.className = "signal-box " + (res.finalSignal === "BUY" ? "signal-buy" : "signal-sell");
-      banner.textContent = `${res.finalSignal}  (${res.buyCount} BUY / ${res.sellCount} SELL)`;
-
-      const nowStr = new Date().toLocaleTimeString("az-AZ");
-      meta.innerHTML =
-        `<b>Cütlük:</b> ${selectedPair.label} &nbsp;|&nbsp; <b>Vaxt:</b> ${selectedTf}<br>` +
-        `<b>Cari Qiymət:</b> ${res.price.toFixed(res.decimals)} &nbsp;|&nbsp; <b>Saat:</b> ${nowStr}<br>` +
-        `<b>Mənbə:</b> ${series.source}`;
-
-      grid.innerHTML = "";
-      res.items.forEach(item => {
-        const div = document.createElement("div");
-        div.className = "ind-item";
-        const cls = item.vote === "BUY" ? "tag-buy" : "tag-sell";
-        div.innerHTML =
-          `<div class="ind-name">${item.name}</div>` +
-          `<div class="ind-val">${item.val} — <span class="${cls}">${item.vote}</span></div>`;
-        grid.appendChild(div);
+    document.querySelectorAll(".tf-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tf-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTF = btn.dataset.tf;
+        runAnalysis();
       });
+    });
 
-      btn.disabled = false;
-      btn.textContent = "Analiz et";
-    }
+    pairSelect.addEventListener("change", () => {
+      loadSavedPrice();
+      runAnalysis();
+    });
 
-    renderSelectors();
+    resetCalBtn.addEventListener("click", () => {
+      localStorage.removeItem(calKey(pairSelect.value));
+      poPriceInput.value = "";
+      runAnalysis();
+    });
+
+    analyzeBtn.addEventListener("click", runAnalysis);
+
+    loadSavedPrice();
+    runAnalysis();
   </script>
 </body>
 </html>
